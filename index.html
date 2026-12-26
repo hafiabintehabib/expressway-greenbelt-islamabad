@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Islamabad Expressway Greenbelt Map</title>
+<link rel="stylesheet" href="https://js.arcgis.com/4.29/esri/themes/light/main.css">
+<script src="https://js.arcgis.com/4.29/"></script>
+<style>
+html,body{height:100%;margin:0;font-family:"Avenir Next",Segoe UI,sans-serif}
+body{display:flex;flex-direction:column}
+header{background:#12402a;color:#fff;padding:12px 16px;border-bottom:4px dashed #e8c547}
+h1{margin:0;font-size:1.25rem}
+p{margin:4px 0 0;font-size:.85rem}
+#map{flex:1;min-height:0}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px}
+.key i{display:inline-block;width:12px;height:12px;margin:0 4px;vertical-align:-2px}
+#legend{background:#fff;color:#222;padding:8px 10px;font-size:.78rem;width:270px;max-height:55vh;overflow:auto;box-shadow:0 1px 4px #0005}
+#legend summary{font-weight:700;cursor:pointer}
+#legend strong{display:block;margin:8px 0 4px}
+#legend div{display:flex;align-items:center;gap:6px;margin:3px 0}
+#legend i{width:12px;height:12px;flex:none}
+#legend b{margin-left:auto;white-space:nowrap}
+#legend .ramp{height:12px;background:linear-gradient(90deg,#a50026,#f46d43,#fee08b,#d9ef8b,#66bd63,#006837)}
+#legend .ticks{justify-content:space-between}
+</style>
+</head>
+<body>
+<header>
+<h1>Greenbelt and roadside vegetation, Islamabad Expressway</h1>
+<p id="note">Sentinel-2 NDVI, February to April 2026, 150 m each side of the Expressway. Use the layers button to switch views.</p>
+</header>
+<div id="map"></div>
+<details id="legend" open><summary>Legend</summary>
+<strong>NDVI value</strong><div class="ramp"></div><div class="ticks"><span>-0.2</span><span>0.0</span><span>0.2</span><span>0.4</span><span>0.6</span><span>0.8</span></div>
+<strong>Vegetation classes (area)</strong><div><i style="background:#bdbdbd"></i>Built or bare, NDVI below 0.1<b>253 ha (31%)</b></div><div><i style="background:#fee08b"></i>Sparse, 0.1 to 0.3<b>246 ha (30%)</b></div><div><i style="background:#a6d96a"></i>Moderate, 0.3 to 0.5<b>166 ha (20%)</b></div><div><i style="background:#1a9641"></i>Dense, 0.5 and above<b>152 ha (19%)</b></div>
+<div><i style="background:#000;height:3px"></i>Expressway centreline (approximate)</div>
+<div><i style="background:#d7191c;border-radius:50%"></i>Location along the road</div>
+</details>
+
+<script>
+// Paste your public Hosted Feature Layer URL here (it ends in /FeatureServer/0)
+const LAYER_URL = "PASTE_LAYER_URL_HERE";
+require(["esri/Map","esri/views/MapView","esri/layers/FeatureLayer","esri/widgets/LayerList",
+ "esri/widgets/Legend","esri/widgets/BasemapToggle","esri/widgets/Home","esri/widgets/ScaleBar","esri/widgets/Expand",
+ "esri/layers/MediaLayer","esri/layers/support/ImageElement",
+ "esri/layers/support/ExtentAndRotationGeoreference","esri/geometry/Extent",
+ "esri/layers/GraphicsLayer","esri/Graphic"],
+(Map, MapView, FeatureLayer, LayerList, Legend, BasemapToggle, Home, ScaleBar, Expand,
+ MediaLayer, ImageElement, Georef, Extent,
+ GraphicsLayer, Graphic) => {
+  const map = new Map({basemap: "osm"});
+  const view = new MapView({container: "map", map, center: [73.13, 33.58], zoom: 12});
+  view.ui.add(new Home({view}), "top-left");
+  view.ui.add(new BasemapToggle({view, nextBasemap: "satellite"}), "bottom-right");
+  view.ui.add(new ScaleBar({view, unit: "metric"}), "bottom-left");
+  view.ui.add(new Expand({view, content: new LayerList({view}), expandTooltip: "Layers"}), "top-right");
+  view.ui.add(document.getElementById("legend"), "top-right");
+
+  const extent = new Extent({xmin: 73.054323, ymin: 33.498626, xmax: 73.206677, ymax: 33.695357,
+    spatialReference: {wkid: 4326}});
+  [["True colour","truecolour.png",false],["NDVI","ndvi.png",true],["Vegetation classes","classes.png",false]]
+    .forEach(([title, image, visible]) => map.add(new MediaLayer({title, visible, opacity: 0.9,
+      source: [new ImageElement({image, georeference: new Georef({extent})})]})));
+  const line = new GraphicsLayer({title: "Expressway centreline (approximate)"});
+  line.add(new Graphic({geometry: {type: "polyline", paths: [[[73.056,33.694],[73.084,33.661],[73.10,33.639],
+    [73.118,33.629],[73.14,33.605],[73.152,33.572],[73.17,33.545],[73.205,33.50]]]},
+    symbol: {type: "simple-line", color: "black", width: 2}}));
+  map.add(line);
+  const places = new GraphicsLayer({title: "Place labels"});
+  [["Zero Point",73.056,33.694],["Faizabad",73.084,33.661],["Sohan",73.10,33.639],["Khanna Pul",73.118,33.629],
+   ["Koral Chowk",73.14,33.605],["Gulberg / PWD",73.152,33.572],["Kak Pul",73.17,33.545],["Towards Rawat",73.205,33.50]]
+  .forEach(([text, longitude, latitude]) => {
+    const geometry = {type: "point", longitude, latitude};
+    places.add(new Graphic({geometry, symbol: {type: "simple-marker", color: "#d7191c", size: 8,
+      outline: {color: "white", width: 1}}}));
+    places.add(new Graphic({geometry, symbol: {type: "text", text, color: "black", haloColor: "white",
+      haloSize: 2, xoffset: 8, horizontalAlignment: "left", font: {size: 11, weight: "bold"}}}));
+  });
+  map.add(places);
+  view.when(() => view.goTo(extent));
+
+  const note = document.getElementById("note");
+  if (!LAYER_URL.startsWith("http")) { return; }
+
+  const sym = color => ({type: "simple-fill", color, outline: {color: "#333", width: 0.6}});
+  const layer = new FeatureLayer({
+    url: LAYER_URL, title: "Roadside greenbelt segments", outFields: ["*"], opacity: 0.85,
+    renderer: {type: "unique-value", field: "veg_class", uniqueValueInfos: [
+      {value: "Sparse", label: "Sparse (NDVI below 0.2)", symbol: sym("#c98b3c")},
+      {value: "Moderate", label: "Moderate (0.2 to 0.4)", symbol: sym("#a8d55a")},
+      {value: "Dense", label: "Dense (0.4 and above)", symbol: sym("#1b7837")}
+    ]},
+    popupTemplate: {title: "Segment {seg_id}: {veg_class}", content: [{type: "fields", fieldInfos: [
+      {fieldName: "ndvi_mean", label: "Mean NDVI", format: {places: 3}},
+      {fieldName: "veg_pct", label: "Vegetated area (%)"},
+      {fieldName: "length_m", label: "Segment length (m)"}
+    ]}]}
+  });
+  map.add(layer);
+  layer.when(() => layer.queryExtent()).then(r => view.goTo(r.extent))
+    .catch(() => note.textContent = "Layer did not load. Check the URL and that it is shared with Everyone.");
+});
+</script>
+</body>
+</html>
